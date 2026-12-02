@@ -1,0 +1,2 @@
+Model,Dataset,Threshold,Training_Samples,Testing_Samples,Accuracy,Precision,Recall,F1_Score,ROC_AUC,Average_Precision
+Random Forest,ant-1.7,0.4,596,149,0.8187919463087249,0.5833333333333334,0.6363636363636364,0.6086956521739131,0.8108672936259143,0.5671175157934708

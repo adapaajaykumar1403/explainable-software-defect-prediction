@@ -1,0 +1,4 @@
+avg_cc,max_cc,amc,cbm,ic,cam,mfa,moa,dam,loc,lcom3,npm,ce,ca,lcom,rfc,cbo,noc,dit,wmc,component,version,name
+0.6667,1,32.66666667,0,0,0.444444444,0.0,0,0.0,106,1.1,1,9,1,3,18,10,0,1,3,org.apache.tools.ant.taskdefs.rmic.RmicAdapterFactory,1.7,ant
+0.6,1,13.4,0,0,0.5,0.7,1,1.0,76,0.625,4,4,1,0,13,4,0,2,5,org.apache.tools.ant.taskdefs.optional.perforce.FStatP4OutputHandler,1.7,ant
+0.0,0,6.0,0,0,1.0,1.0,0,0.0,7,2.0,1,1,0,0,3,1,0,2,1,org.apache.tools.ant.taskdefs.optional.junit.OutErrSummaryJUnitResultFormatter,1.7,ant

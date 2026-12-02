@@ -1,0 +1,32 @@
+{
+    "model_name": "Random Forest",
+    "training_dataset": "ant-1.7",
+    "features": [
+        "wmc",
+        "dit",
+        "noc",
+        "cbo",
+        "rfc",
+        "lcom",
+        "ca",
+        "ce",
+        "npm",
+        "lcom3",
+        "loc",
+        "dam",
+        "moa",
+        "mfa",
+        "cam",
+        "ic",
+        "cbm",
+        "amc",
+        "max_cc",
+        "avg_cc"
+    ],
+    "number_of_features": 20,
+    "classification_threshold": 0.4,
+    "class_labels": {
+        "0": "Non-defective",
+        "1": "Defective"
+    }
+}

@@ -1,0 +1,27 @@
+﻿{
+    "component": {
+        "component": "org.apache.tools.ant.taskdefs.condition.Or",
+        "metrics": {
+            "wmc": 2.0,
+            "dit": 3.0,
+            "noc": 0.0,
+            "cbo": 3.0,
+            "rfc": 7.0,
+            "lcom": 1.0,
+            "ca": 1.0,
+            "ce": 3.0,
+            "npm": 2.0,
+            "lcom3": 2.0,
+            "loc": 23.0,
+            "dam": 0.0,
+            "moa": 0.0,
+            "mfa": 0.96969697,
+            "cam": 1.0,
+            "ic": 0.0,
+            "cbm": 0.0,
+            "amc": 10.5,
+            "max_cc": 1.0,
+            "avg_cc": 0.5
+        }
+    }
+}

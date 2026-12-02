@@ -1,0 +1,79 @@
+﻿{
+    "components": [
+        {
+            "component": "org.apache.tools.ant.taskdefs.condition.Or",
+            "metrics": {
+                "wmc": 2.0,
+                "dit": 3.0,
+                "noc": 0.0,
+                "cbo": 3.0,
+                "rfc": 7.0,
+                "lcom": 1.0,
+                "ca": 1.0,
+                "ce": 3.0,
+                "npm": 2.0,
+                "lcom3": 2.0,
+                "loc": 23.0,
+                "dam": 0.0,
+                "moa": 0.0,
+                "mfa": 0.96969697,
+                "cam": 1.0,
+                "ic": 0.0,
+                "cbm": 0.0,
+                "amc": 10.5,
+                "max_cc": 1.0,
+                "avg_cc": 0.5
+            }
+        },
+        {
+            "component": "org.apache.tools.ant.taskdefs.ExecuteOn",
+            "metrics": {
+                "wmc": 31.0,
+                "dit": 4.0,
+                "noc": 4.0,
+                "cbo": 29.0,
+                "rfc": 104.0,
+                "lcom": 347.0,
+                "ca": 4.0,
+                "ce": 25.0,
+                "npm": 20.0,
+                "lcom3": 0.861111111,
+                "loc": 1270.0,
+                "dam": 1.0,
+                "moa": 5.0,
+                "mfa": 0.719626168,
+                "cam": 0.122983871,
+                "ic": 3.0,
+                "cbm": 9.0,
+                "amc": 39.38709677,
+                "max_cc": 19.0,
+                "avg_cc": 2.0
+            }
+        },
+        {
+            "component": "org.apache.tools.ant.types.RedirectorElement",
+            "metrics": {
+                "wmc": 28.0,
+                "dit": 3.0,
+                "noc": 0.0,
+                "cbo": 13.0,
+                "rfc": 85.0,
+                "lcom": 248.0,
+                "ca": 5.0,
+                "ce": 8.0,
+                "npm": 24.0,
+                "lcom3": 0.87654321,
+                "loc": 860.0,
+                "dam": 0.952380952,
+                "moa": 3.0,
+                "mfa": 0.526315789,
+                "cam": 0.189285714,
+                "ic": 1.0,
+                "cbm": 4.0,
+                "amc": 28.96428571,
+                "max_cc": 28.0,
+                "avg_cc": 3.3214
+            }
+        }
+    ]
+}

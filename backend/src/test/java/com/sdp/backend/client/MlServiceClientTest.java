@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,6 +29,13 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.*;
 
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
+
+import com.sdp.backend.dto.analysis.ModelIdentity;
+import com.sdp.backend.dto.analysis.VerifiedPrioritizationResponse;
+
+
+
+
 
 class MlServiceClientTest {
 
@@ -703,4 +711,278 @@ class MlServiceClientTest {
                 exception.getCause()
         );
     }
+
+
+    private ModelIdentity testIdentity() {
+
+        return new ModelIdentity(
+
+                "random_forest",
+
+                "test-1.0.0",
+
+                "a".repeat(64),
+
+                "b".repeat(64)
+        );
+    }
+
+
+    private PredictionRequest verifiedRequest() {
+
+        SoftwareMetrics metrics =
+                new SoftwareMetrics(
+
+                        3.0, 1.0, 0.0, 10.0, 18.0,
+
+                        3.0, 1.0, 9.0, 1.0, 1.1,
+
+                        106.0, 0.0, 0.0, 0.0, 0.44,
+
+                        0.0, 0.0, 32.6, 1.0, 0.66
+                );
+
+        return new PredictionRequest(
+
+                List.of(
+
+                        new ComponentInput(
+                                "com.example.ClassA",
+                                metrics
+                        )
+                )
+        );
+    }
+
+
+    private String verifiedResponseJson() {
+
+        return """
+            {
+                "model_name": "Random Forest",
+                "classification_threshold": 0.4,
+                "total_components": 1,
+                "predicted_defective": 0,
+                "predicted_non_defective": 1,
+                "rankings": [
+                    {
+                        "component": "com.example.ClassA",
+                        "defect_probability": 0.2,
+                        "predicted_defect": 0,
+                        "prediction_label": "Non-defective",
+                        "risk_rank": 1
+                    }
+                ]
+            }
+            """;
+    }
+
+
+    private HttpHeaders identityHeaders() {
+
+        ModelIdentity identity = testIdentity();
+
+        HttpHeaders headers = new HttpHeaders();
+
+        headers.set(
+                "X-Model-Key",
+                identity.modelKey()
+        );
+
+        headers.set(
+                "X-Model-Version",
+                identity.modelVersion()
+        );
+
+        headers.set(
+                "X-Artifact-SHA256",
+                identity.artifactSha256()
+        );
+
+        headers.set(
+                "X-Config-SHA256",
+                identity.configSha256()
+        );
+
+        return headers;
+    }
+
+    @Test
+    void shouldSendAndVerifyModelIdentityHeaders() {
+
+        ModelIdentity identity = testIdentity();
+
+        mockServer.expect(
+                        requestTo(
+                                "http://127.0.0.1:8000/prioritize"
+                        )
+                )
+
+                .andExpect(method(HttpMethod.POST))
+
+                .andExpect(header(
+                        "X-Model-Key",
+                        identity.modelKey()
+                ))
+
+                .andExpect(header(
+                        "X-Model-Version",
+                        identity.modelVersion()
+                ))
+
+                .andExpect(header(
+                        "X-Artifact-SHA256",
+                        identity.artifactSha256()
+                ))
+
+                .andExpect(header(
+                        "X-Config-SHA256",
+                        identity.configSha256()
+                ))
+
+                .andRespond(
+                        withSuccess(
+                                verifiedResponseJson(),
+                                MediaType.APPLICATION_JSON
+                        ).headers(identityHeaders())
+                );
+
+        VerifiedPrioritizationResponse response =
+                mlServiceClient.prioritizeVerified(
+
+                        verifiedRequest(),
+
+                        identity
+                );
+
+        assertEquals(
+                1,
+                response.total_components()
+        );
+
+        assertEquals(
+                0.20,
+                response.rankings()
+                        .get(0)
+                        .defect_probability(),
+                1e-12
+        );
+
+        mockServer.verify();
+    }
+
+
+    @Test
+    void shouldRejectMissingResponseIdentityHeaders() {
+
+        mockServer.expect(
+                        requestTo(
+                                "http://127.0.0.1:8000/prioritize"
+                        )
+                )
+
+                .andRespond(
+                        withSuccess(
+                                verifiedResponseJson(),
+                                MediaType.APPLICATION_JSON
+                        )
+                );
+
+        assertThrows(
+                RestClientException.class,
+
+                () -> mlServiceClient.prioritizeVerified(
+
+                        verifiedRequest(),
+
+                        testIdentity()
+                )
+        );
+
+        mockServer.verify();
+    }
+
+
+    @Test
+    void shouldRejectChangedArtifactIdentityInResponse() {
+
+        HttpHeaders headers = identityHeaders();
+
+        headers.set(
+                "X-Artifact-SHA256",
+                "c".repeat(64)
+        );
+
+        mockServer.expect(
+                        requestTo(
+                                "http://127.0.0.1:8000/prioritize"
+                        )
+                )
+
+                .andRespond(
+                        withSuccess(
+                                verifiedResponseJson(),
+                                MediaType.APPLICATION_JSON
+                        ).headers(headers)
+                );
+
+        assertThrows(
+                RestClientException.class,
+
+                () -> mlServiceClient.prioritizeVerified(
+
+                        verifiedRequest(),
+
+                        testIdentity()
+                )
+        );
+
+        mockServer.verify();
+    }
+
+
+    @Test
+    void shouldRejectUpstreamModelIdentityConflict() {
+
+        mockServer.expect(
+                        requestTo(
+                                "http://127.0.0.1:8000/prioritize"
+                        )
+                )
+
+                .andRespond(
+                        withStatus(HttpStatus.CONFLICT)
+
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+
+                                .body("""
+                          {
+                              "detail":
+                                  "Model identity mismatch"
+                          }
+                          """)
+                );
+
+        RestClientException exception =
+                assertThrows(
+                        RestClientException.class,
+
+                        () -> mlServiceClient.prioritizeVerified(
+
+                                verifiedRequest(),
+
+                                testIdentity()
+                        )
+                );
+
+        assertTrue(
+                exception.getMessage()
+                        .contains("identity mismatch")
+        );
+
+        mockServer.verify();
+    }
+
 }

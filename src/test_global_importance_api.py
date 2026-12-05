@@ -73,11 +73,19 @@ print("=" * 60)
 print("Components sent:", len(components))
 
 
+API_URL = (
+    sys.argv[1]
+    if len(sys.argv) > 1
+    else "http://127.0.0.1:8000/global-importance"
+)
+
+print("API endpoint:", API_URL)
+
 # Send HTTP request to FastAPI
 response = requests.post(
-    "http://127.0.0.1:8000/global-importance",
+    API_URL,
     json=payload,
-    timeout=180
+    timeout=200
 )
 
 print("HTTP status:", response.status_code)

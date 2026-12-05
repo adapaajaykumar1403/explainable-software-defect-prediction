@@ -1,6 +1,14 @@
+
 {
+    "model_key": "random_forest",
     "model_name": "Random Forest",
+    "algorithm": "RANDOM_FOREST",
+    "model_version": "1.0.0",
     "training_dataset": "ant-1.7",
+    "metric_schema_version": "promise-20-v1",
+    "artifact_reference": "models/random_forest_model.pkl",
+    "number_of_features": 20,
+    "classification_threshold": 0.40,
     "features": [
         "wmc",
         "dit",
@@ -23,8 +31,6 @@
         "max_cc",
         "avg_cc"
     ],
-    "number_of_features": 20,
-    "classification_threshold": 0.4,
     "class_labels": {
         "0": "Non-defective",
         "1": "Defective"

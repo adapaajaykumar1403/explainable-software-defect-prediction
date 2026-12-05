@@ -1,0 +1,92 @@
+
+# =====================================
+# Python
+# =====================================
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+venv/
+.venv/
+env/
+ENV/
+
+# Jupyter Notebook
+.ipynb_checkpoints/
+
+# =====================================
+# Java / Spring Boot / Maven
+# =====================================
+target/
+*.class
+*.jar
+*.war
+
+# Retain Maven wrapper if present
+!**/.mvn/wrapper/maven-wrapper.jar
+
+# =====================================
+# IDE configuration
+# =====================================
+.idea/
+.vscode/
+*.iml
+.project
+.classpath
+.settings/
+.factorypath
+
+# =====================================
+# Generated test files
+# =====================================
+dataset/test_uploads/
+test_payload.json
+explain_payload.json
+csv_test_response.json
+
+# =====================================
+# Raw datasets and model binaries
+# Review permissions and sizes before adding
+# =====================================
+dataset/raw/
+!models/random_forest_model.pkl
+models/*.joblib
+
+# =====================================
+# Environment variables and credentials
+# =====================================
+.env
+.env.*
+!.env.example
+
+application-local.properties
+application-local.yml
+application-secrets.properties
+application-secrets.yml
+
+*.pem
+*.key
+*.p12
+*.jks
+
+# =====================================
+# Logs and temporary files
+# =====================================
+*.log
+*.tmp
+*.bak
+logs/
+temp/
+tmp/
+
+# =====================================
+# Operating system files
+# =====================================
+.DS_Store
+Thumbs.db
+desktop.ini

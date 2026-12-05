@@ -8,9 +8,17 @@ import com.sdp.backend.dto.ml.PrioritizationResponse;
 import com.sdp.backend.dto.ml.ExplanationRequest;
 import com.sdp.backend.dto.ml.ExplanationResponse;
 import com.sdp.backend.dto.ml.GlobalImportanceResponse;
-
 import com.sdp.backend.dto.ml.PredictionRequest;
 import com.sdp.backend.dto.ml.PredictionResponse;
+
+import com.sdp.backend.dto.analysis.ModelIdentity;
+import com.sdp.backend.dto.analysis.VerifiedPrioritizationResponse;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.client.RestClientException;
+
+import com.sdp.backend.dto.model.DeployedModelInfo;
 import org.springframework.http.MediaType;
 
 import java.util.Map;
@@ -99,5 +107,121 @@ public class MlServiceClient {
                 .body(GlobalImportanceResponse.class);
     }
 
+    public DeployedModelInfo getDeployedModelInfo() {
+
+        return mlRestClient
+                .get()
+                .uri("/model-info")
+                .retrieve()
+                .body(DeployedModelInfo.class);
+    }
+
+
+    public VerifiedPrioritizationResponse prioritizeVerified(
+            PredictionRequest request,
+            ModelIdentity identity
+    ) {
+
+        ResponseEntity<VerifiedPrioritizationResponse> response =
+                mlRestClient
+                        .post()
+                        .uri("/prioritize")
+                        .contentType(MediaType.APPLICATION_JSON)
+
+                        .header(
+                                "X-Model-Key",
+                                identity.modelKey()
+                        )
+
+                        .header(
+                                "X-Model-Version",
+                                identity.modelVersion()
+                        )
+
+                        .header(
+                                "X-Artifact-SHA256",
+                                identity.artifactSha256()
+                        )
+
+                        .header(
+                                "X-Config-SHA256",
+                                identity.configSha256()
+                        )
+
+                        .body(request)
+
+                        .retrieve()
+
+                        .onStatus(
+                                status -> status.value()
+                                        == HttpStatus.CONFLICT.value(),
+
+                                (httpRequest, httpResponse) -> {
+
+                                    throw new RestClientException(
+                                            "Deployed ML model identity mismatch"
+                                    );
+                                }
+                        )
+
+                        .toEntity(
+                                VerifiedPrioritizationResponse.class
+                        );
+
+        verifyResponseHeader(
+                response,
+                "X-Model-Key",
+                identity.modelKey()
+        );
+
+        verifyResponseHeader(
+                response,
+                "X-Model-Version",
+                identity.modelVersion()
+        );
+
+        verifyResponseHeader(
+                response,
+                "X-Artifact-SHA256",
+                identity.artifactSha256()
+        );
+
+        verifyResponseHeader(
+                response,
+                "X-Config-SHA256",
+                identity.configSha256()
+        );
+
+        VerifiedPrioritizationResponse body =
+                response.getBody();
+
+        if (body == null) {
+
+            throw new RestClientException(
+                    "Empty ML prioritization response"
+            );
+        }
+
+        return body;
+    }
+
+
+    private void verifyResponseHeader(
+            ResponseEntity<?> response,
+            String header,
+            String expected
+    ) {
+
+        String actual =
+                response.getHeaders().getFirst(header);
+
+        if (!expected.equals(actual)) {
+
+            throw new RestClientException(
+                    "ML response identity mismatch: "
+                            + header
+            );
+        }
+    }
 
 }

@@ -1,3 +1,4 @@
+from matplotlib.pylab import identity
 import pandas as pd
 
 from fastapi import HTTPException
@@ -15,9 +16,16 @@ from schemas import (
     GlobalImportanceResponse
 )
 
+from model_identity import (
+    read_artifact_fingerprints,
+    build_model_identity
+)
+
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+
+from fastapi.responses import JSONResponse
 
 from predictor import DefectPredictor
 from explainer import DefectExplainer
@@ -29,6 +37,8 @@ async def lifespan(app: FastAPI):
     # Initialize ML modules during application startup
     print("Initializing ML service...")
 
+    fingerprints_before = read_artifact_fingerprints()
+
     predictor = DefectPredictor()
     explainer = DefectExplainer(predictor)
 
@@ -39,6 +49,20 @@ async def lifespan(app: FastAPI):
     print("Random Forest model loaded successfully!")
     print("SHAP explainer initialized successfully!")
     print("ML service is ready!")
+
+    identity = build_model_identity(
+        fingerprints_before
+    )
+
+    fingerprints_after = read_artifact_fingerprints()
+
+    if fingerprints_before != fingerprints_after:
+
+        raise RuntimeError(
+            "Model artifacts changed during startup"
+        )
+
+    app.state.model_identity = identity
 
     yield
 
@@ -56,6 +80,61 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan
 )
+
+
+@app.middleware("http")
+async def verify_model_identity(
+        request: Request,
+        call_next
+):
+
+    if (
+        request.url.path != "/prioritize"
+        or request.method != "POST"
+    ):
+        return await call_next(request)
+
+    identity = request.app.state.model_identity
+
+    identity_headers = {
+        "X-Model-Key": identity["model_key"],
+        "X-Model-Version": identity["model_version"],
+        "X-Artifact-SHA256": identity["artifact_sha256"],
+        "X-Config-SHA256": identity["config_sha256"]
+    }
+
+    identity_requested = any(
+        request.headers.get(header) is not None
+        for header in identity_headers
+    )
+
+    if identity_requested:
+
+        for header, expected in identity_headers.items():
+
+            supplied = request.headers.get(header)
+
+            if supplied != expected:
+
+                return JSONResponse(
+                    status_code=409,
+                    content={
+                        "detail": (
+                            "Requested model identity does "
+                            "not match the deployed model"
+                        )
+                    }
+                )
+
+    response = await call_next(request)
+
+    if 200 <= response.status_code < 300:
+
+        for header, value in identity_headers.items():
+
+            response.headers[header] = value
+
+    return response
 
 
 @app.get("/")
@@ -88,7 +167,7 @@ def model_info(request: Request):
 
     predictor = request.app.state.predictor
 
-    return {
+    existing_model_info = {
         "model_name": predictor.config["model_name"],
         "training_dataset": (
             predictor.config["training_dataset"]
@@ -96,7 +175,12 @@ def model_info(request: Request):
         "number_of_features": len(predictor.features),
         "features": predictor.features,
         "classification_threshold": predictor.threshold,
-        "class_labels": predictor.config["class_labels"]
+        "class_labels": predictor.config["class_labels"],
+    }
+
+    return {
+        **existing_model_info,
+        **request.app.state.model_identity,
     }
 
 

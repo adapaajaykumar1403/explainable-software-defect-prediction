@@ -23,6 +23,15 @@ import org.springframework.http.MediaType;
 
 import java.util.Map;
 
+import com.sdp.backend.dto.explanation.ExplanationMetadata;
+import com.sdp.backend.dto.explanation.VerifiedExplanation;
+import com.sdp.backend.dto.explanation.VerifiedExplanationResponse;
+
+
+
+
+
+
 @Component
 public class MlServiceClient {
 
@@ -222,6 +231,142 @@ public class MlServiceClient {
                             + header
             );
         }
+    }
+
+
+    public VerifiedExplanation explainVerified(
+            ExplanationRequest request,
+            ModelIdentity identity
+    ) {
+
+        ResponseEntity<VerifiedExplanationResponse> response =
+                mlRestClient
+                        .post()
+                        .uri("/explain")
+                        .contentType(MediaType.APPLICATION_JSON)
+
+                        .header(
+                                "X-Model-Key",
+                                identity.modelKey()
+                        )
+
+                        .header(
+                                "X-Model-Version",
+                                identity.modelVersion()
+                        )
+
+                        .header(
+                                "X-Artifact-SHA256",
+                                identity.artifactSha256()
+                        )
+
+                        .header(
+                                "X-Config-SHA256",
+                                identity.configSha256()
+                        )
+
+                        .body(request)
+
+                        .retrieve()
+
+                        .onStatus(
+                                status -> status.value()
+                                        == HttpStatus.CONFLICT.value(),
+
+                                (httpRequest, httpResponse) -> {
+
+                                    throw new RestClientException(
+                                            "Deployed ML model "
+                                                    + "identity mismatch"
+                                    );
+                                }
+                        )
+
+                        .toEntity(
+                                VerifiedExplanationResponse.class
+                        );
+
+        verifyResponseHeader(
+                response,
+                "X-Model-Key",
+                identity.modelKey()
+        );
+
+        verifyResponseHeader(
+                response,
+                "X-Model-Version",
+                identity.modelVersion()
+        );
+
+        verifyResponseHeader(
+                response,
+                "X-Artifact-SHA256",
+                identity.artifactSha256()
+        );
+
+        verifyResponseHeader(
+                response,
+                "X-Config-SHA256",
+                identity.configSha256()
+        );
+
+        ExplanationMetadata metadata =
+                new ExplanationMetadata(
+
+                        requireExplanationHeader(
+                                response,
+                                "X-Explainer-Method"
+                        ),
+
+                        requireExplanationHeader(
+                                response,
+                                "X-Explainer-Version"
+                        ),
+
+                        requireExplanationHeader(
+                                response,
+                                "X-Explanation-Output-Space"
+                        ),
+
+                        requireExplanationHeader(
+                                response,
+                                "X-Explanation-Schema-Version"
+                        )
+                );
+
+        VerifiedExplanationResponse body =
+                response.getBody();
+
+        if (body == null) {
+
+            throw new RestClientException(
+                    "Empty ML explanation response"
+            );
+        }
+
+        return new VerifiedExplanation(
+                metadata,
+                body
+        );
+    }
+
+    private String requireExplanationHeader(
+            ResponseEntity<?> response,
+            String header
+    ) {
+
+        String value =
+                response.getHeaders().getFirst(header);
+
+        if (value == null || value.isBlank()) {
+
+            throw new RestClientException(
+                    "Missing explanation metadata header: "
+                            + header
+            );
+        }
+
+        return value;
     }
 
 }

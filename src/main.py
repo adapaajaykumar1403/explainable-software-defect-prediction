@@ -1,5 +1,6 @@
 from matplotlib.pylab import identity
 import pandas as pd
+import shap
 
 from fastapi import HTTPException
 
@@ -64,6 +65,13 @@ async def lifespan(app: FastAPI):
 
     app.state.model_identity = identity
 
+    app.state.explanation_identity = {
+    "explainer_method": "TreeExplainer",
+    "explainer_version": shap.__version__,
+    "output_space": "PROBABILITY",
+    "explanation_schema_version": "shap-probability-v1"
+}
+
     yield
 
     # Application shutdown
@@ -82,14 +90,21 @@ app = FastAPI(
 )
 
 
+
 @app.middleware("http")
 async def verify_model_identity(
         request: Request,
         call_next
 ):
 
+    protected_paths = {
+        "/prioritize",
+        "/explain",
+        "/global-importance"
+    }
+
     if (
-        request.url.path != "/prioritize"
+        request.url.path not in protected_paths
         or request.method != "POST"
     ):
         return await call_next(request)
@@ -126,11 +141,46 @@ async def verify_model_identity(
                     }
                 )
 
+    is_explanation_request = (
+        request.url.path in {
+            "/explain",
+            "/global-importance"
+        }
+    )
+
+    explanation_headers = {}
+
+    if is_explanation_request:
+
+        explanation_identity = (
+            request.app.state.explanation_identity
+        )
+
+        explanation_headers = {
+            "X-Explainer-Method":
+                explanation_identity["explainer_method"],
+
+            "X-Explainer-Version":
+                explanation_identity["explainer_version"],
+
+            "X-Explanation-Output-Space":
+                explanation_identity["output_space"],
+
+            "X-Explanation-Schema-Version":
+                explanation_identity[
+                    "explanation_schema_version"
+                ]
+        }
+
     response = await call_next(request)
 
     if 200 <= response.status_code < 300:
 
         for header, value in identity_headers.items():
+
+            response.headers[header] = value
+
+        for header, value in explanation_headers.items():
 
             response.headers[header] = value
 

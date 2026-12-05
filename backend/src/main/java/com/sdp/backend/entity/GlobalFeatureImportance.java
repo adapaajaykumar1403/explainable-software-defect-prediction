@@ -7,6 +7,7 @@ import jakarta.persistence.*;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import java.time.temporal.ChronoUnit;
 
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
@@ -250,7 +251,8 @@ public class GlobalFeatureImportance {
     private void onCreate() {
 
         this.createdAt =
-                LocalDateTime.now(ZoneOffset.UTC);
+                LocalDateTime.now(ZoneOffset.UTC)
+                        .truncatedTo(ChronoUnit.MICROS);
     }
 
     public Long getId() {

@@ -13,6 +13,8 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
+
+
 public interface AnalysisRunRepository
         extends JpaRepository<AnalysisRun, Long> {
 
@@ -35,4 +37,14 @@ public interface AnalysisRunRepository
     Optional<AnalysisRun> findByIdForUpdate(
             @Param("id") Long id
     );
+
+//    @Lock(LockModeType.PESSIMISTIC_WRITE)
+//    @Query("""
+//        SELECT a
+//        FROM AnalysisRun a
+//        WHERE a.id = :analysisId
+//        """)
+//    Optional<AnalysisRun> findByIdForUpdate(
+//            @Param("analysisId") Long analysisId
+//    );
 }

@@ -53,6 +53,8 @@ EXPECTED_CLASSES = {
 
 TEST_RESULTS = []
 CACHE = {}
+REFERENCE_ANALYSIS_ID = 1
+EXPECTED_TOTAL_TESTS = 40
 
 session = requests.Session()
 
@@ -920,6 +922,529 @@ def test_oversized_file():
         endpoint
     )
 
+def prepare_persistence_baseline():
+
+    if "persistence_baseline" in CACHE:
+
+        return CACHE["persistence_baseline"]
+
+    endpoint = persistent_analysis_endpoint()
+
+    predictions = get_json(
+        JAVA_URL + endpoint + "/predictions"
+    )
+
+    rankings = get_json(
+        JAVA_URL + endpoint + "/rankings"
+    )
+
+    assert len(predictions) == 745
+
+    assert len(rankings) == 745
+
+    # Select a known component from our earlier SHAP tests.
+
+    prediction = next(
+        item
+        for item in predictions
+        if item["component"] == TEST_COMPONENTS[1]
+    )
+
+    prediction_id = prediction["id"]
+
+    # Generate one local explanation before global SHAP.
+
+    local_endpoint = (
+        endpoint
+        + f"/predictions/{prediction_id}/explanation"
+    )
+
+    local_response = post_persistent(
+        local_endpoint,
+        201
+    )
+
+    assert local_response["newly_generated"] is True
+
+    local_explanations = get_json(
+        JAVA_URL + endpoint + "/explanations"
+    )
+
+    assert len(local_explanations) == 1
+
+    CACHE["persistence_baseline"] = {
+
+        "analysis": get_json(
+            JAVA_URL + endpoint
+        ),
+
+        "predictions": predictions,
+
+        "rankings": rankings,
+
+        "local_explanations": local_explanations,
+
+        "local_endpoint": local_endpoint,
+
+        "local_explanation": get_json(
+            JAVA_URL + local_endpoint
+        )
+    }
+
+    return CACHE["persistence_baseline"]
+
+
+def get_generated_global_importance():
+
+    if "persistent_global_importance" not in CACHE:
+
+        # Capture historical state before global generation.
+
+        prepare_persistence_baseline()
+
+        result = post_persistent(
+            persistent_global_endpoint(),
+            201
+        )
+
+        assert result["newly_generated"] is True
+
+        CACHE["persistent_global_importance"] = (
+            result["global_importance"]
+        )
+
+    return CACHE["persistent_global_importance"]
+
+def post_persistent(endpoint, expected_status, payload=None):
+
+    kwargs = {
+        "timeout": TIMEOUT
+    }
+
+    if payload is not None:
+        kwargs["json"] = payload
+
+    response = session.post(
+        JAVA_URL + endpoint,
+        **kwargs
+    )
+
+    assert response.status_code == expected_status, (
+        f"Expected HTTP {expected_status}, "
+        f"received HTTP {response.status_code}: "
+        f"{response.text}"
+    )
+
+    return response.json()
+
+
+def get_persistent_analysis():
+
+    if "persistent_analysis" not in CACHE:
+
+        reference = get_json(
+            JAVA_URL
+            + f"/api/analyses/{REFERENCE_ANALYSIS_ID}"
+        )
+
+        assert reference["status"] == "COMPLETED"
+
+        assert reference["total_components"] == 745
+
+        dataset_id = reference["dataset_id"]
+
+        model_id = reference["model_id"]
+
+        analysis = post_persistent(
+            f"/api/datasets/{dataset_id}/analyses",
+            201,
+            {"model_id": model_id}
+        )
+
+        assert analysis["status"] == "COMPLETED"
+
+        assert analysis["id"] != REFERENCE_ANALYSIS_ID
+
+        assert analysis["total_components"] == 745
+
+        assert analysis["model_id"] == model_id
+
+        assert analysis["dataset_id"] == dataset_id
+
+        CACHE["persistent_analysis"] = analysis
+
+        print(
+            "       Created E2E analysis ID:",
+            analysis["id"]
+        )
+
+    return CACHE["persistent_analysis"]
+
+
+def persistent_analysis_id():
+
+    return get_persistent_analysis()["id"]
+
+
+def persistent_analysis_endpoint():
+
+    analysis_id = persistent_analysis_id()
+
+    return f"/api/analyses/{analysis_id}"
+
+
+def persistent_global_endpoint():
+
+    return (
+        persistent_analysis_endpoint()
+        + "/global-importance"
+    )
+
+def test_persistent_global_missing_cache():
+
+    endpoint = persistent_global_endpoint()
+
+    response = session.get(
+        JAVA_URL + endpoint,
+        timeout=TIMEOUT
+    )
+
+    assert response.status_code == 404, (
+        f"Expected missing cache, received "
+        f"{response.status_code}: {response.text}"
+    )
+
+def test_persistent_global_generation():
+
+    result = get_generated_global_importance()
+
+    assert result["analysis_id"] == (
+        persistent_analysis_id()
+    )
+
+    assert result["total_components"] == 745
+
+    assert result["number_of_features"] == 20
+
+    assert len(result["feature_importance"]) == 20
+
+def test_persistent_global_feature_coverage():
+
+    result = get_generated_global_importance()
+
+    verify_global_structure(result, 745)
+
+    records = result["feature_importance"]
+
+    importance_ids = [
+        item["importance_id"]
+        for item in records
+    ]
+
+    assert len(set(importance_ids)) == 20
+
+    assert all(
+        isinstance(item_id, int) and item_id > 0
+        for item_id in importance_ids
+    )
+
+    assert all(
+        item["created_at"]
+        for item in records
+    )
+
+def test_persistent_global_metadata():
+
+    analysis = get_persistent_analysis()
+
+    result = get_generated_global_importance()
+
+    assert result["analysis_id"] == analysis["id"]
+
+    assert result["dataset_id"] == analysis["dataset_id"]
+
+    assert result["model_id"] == analysis["model_id"]
+
+    assert result["model_name"] == "Random Forest"
+
+    assert result["model_version"] == "1.0.0"
+
+    assert result["training_dataset"] == "ant-1.7"
+
+    assert_close(
+        result["classification_threshold"],
+        0.40
+    )
+
+    assert result["importance_method"] == (
+        "Mean Absolute SHAP"
+    )
+
+    assert result["output_space"] == "PROBABILITY"
+
+    assert result["explainer_method"] == (
+        "TreeExplainer"
+    )
+
+    assert result["explanation_schema_version"] == (
+        "shap-probability-v1"
+    )
+
+    assert isinstance(
+        result["explainer_version"],
+        str
+    )
+
+    assert result["explainer_version"].strip()
+
+# def test_persistent_global_retrieval():
+
+#     generated = get_generated_global_importance()
+
+#     retrieved = get_json(
+#         JAVA_URL + persistent_global_endpoint()
+#     )
+
+#     verify_global_structure(
+#         retrieved,
+#         745
+#     )
+
+#     assert retrieved == generated
+
+def test_persistent_global_cache_reuse():
+
+    generated = get_generated_global_importance()
+
+    repeated = post_persistent(
+        persistent_global_endpoint(),
+        200
+    )
+
+    assert repeated["newly_generated"] is False
+
+    assert repeated["global_importance"] == generated
+
+def test_persistent_global_cache_immutability():
+
+    before = get_json(
+        JAVA_URL + persistent_global_endpoint()
+    )
+
+    for _ in range(3):
+
+        repeated = post_persistent(
+            persistent_global_endpoint(),
+            200
+        )
+
+        assert repeated["newly_generated"] is False
+
+        assert repeated["global_importance"] == before
+
+    after = get_json(
+        JAVA_URL + persistent_global_endpoint()
+    )
+
+    # Compare IDs, timestamps, metadata,
+    # ranks and importance values.
+
+    assert before == after
+
+    assert after == get_generated_global_importance()
+
+    # Compare against our existing stateless
+    # full-dataset global SHAP endpoint.
+
+    reference = successful_upload(
+        "/api/datasets/global-importance",
+        DATASET_PATH
+    )
+
+    verify_global_structure(reference, 745)
+
+    reference_map = {
+        item["feature"]: item
+        for item in reference["feature_importance"]
+    }
+
+    for item in after["feature_importance"]:
+
+        expected = reference_map[item["feature"]]
+
+        assert_close(
+            item["mean_absolute_shap"],
+            expected["mean_absolute_shap"]
+        )
+
+def test_persistent_global_retrieval():
+
+    generated = get_generated_global_importance()
+
+    retrieved = get_json(
+        JAVA_URL + persistent_global_endpoint()
+    )
+
+    verify_global_structure(
+        retrieved,
+        745
+    )
+
+    if retrieved != generated:
+
+        print("\nGLOBAL IMPORTANCE RESPONSE DIFFERENCES")
+
+        print_response_differences(
+            generated,
+            retrieved
+        )
+
+    assert retrieved == generated
+
+def test_persistent_global_missing_analysis():
+
+    missing_id = 9223372036854775807
+
+    endpoint = (
+        f"/api/analyses/{missing_id}"
+        "/global-importance"
+    )
+
+    get_response = session.get(
+        JAVA_URL + endpoint,
+        timeout=TIMEOUT
+    )
+
+    assert get_response.status_code == 404
+
+    post_response = session.post(
+        JAVA_URL + endpoint,
+        timeout=TIMEOUT
+    )
+
+    assert post_response.status_code == 404
+
+def test_persistent_global_prediction_isolation():
+
+    baseline = prepare_persistence_baseline()
+
+    get_generated_global_importance()
+
+    endpoint = persistent_analysis_endpoint()
+
+    current_predictions = get_json(
+        JAVA_URL + endpoint + "/predictions"
+    )
+
+    current_rankings = get_json(
+        JAVA_URL + endpoint + "/rankings"
+    )
+
+    current_analysis = get_json(
+        JAVA_URL + endpoint
+    )
+
+    assert len(current_predictions) == 745
+
+    assert len(current_rankings) == 745
+
+    assert current_predictions == (
+        baseline["predictions"]
+    )
+
+    assert current_rankings == (
+        baseline["rankings"]
+    )
+
+    assert current_analysis == baseline["analysis"]
+
+    assert current_analysis["status"] == "COMPLETED"
+
+def test_persistent_global_local_explanation_isolation():
+
+    baseline = prepare_persistence_baseline()
+
+    get_generated_global_importance()
+
+    endpoint = persistent_analysis_endpoint()
+
+    current_explanations = get_json(
+        JAVA_URL + endpoint + "/explanations"
+    )
+
+    assert len(current_explanations) == 1
+
+    assert current_explanations == (
+        baseline["local_explanations"]
+    )
+
+    current_local = get_json(
+        JAVA_URL + baseline["local_endpoint"]
+    )
+
+    assert current_local == (
+        baseline["local_explanation"]
+    )
+
+    repeated = post_persistent(
+        baseline["local_endpoint"],
+        200
+    )
+
+    assert repeated["newly_generated"] is False
+
+
+def print_response_differences(expected, actual, path="root"):
+
+    if isinstance(expected, dict) and isinstance(actual, dict):
+
+        all_keys = expected.keys() | actual.keys()
+
+        for key in sorted(all_keys):
+
+            current_path = f"{path}.{key}"
+
+            if key not in expected:
+
+                print(f"Extra field: {current_path}")
+
+            elif key not in actual:
+
+                print(f"Missing field: {current_path}")
+
+            else:
+
+                print_response_differences(
+                    expected[key],
+                    actual[key],
+                    current_path
+                )
+
+    elif isinstance(expected, list) and isinstance(actual, list):
+
+        if len(expected) != len(actual):
+
+            print(
+                f"{path}: list length mismatch "
+                f"{len(expected)} != {len(actual)}"
+            )
+
+        for index, (left, right) in enumerate(
+                zip(expected, actual)
+        ):
+
+            print_response_differences(
+                left,
+                right,
+                f"{path}[{index}]"
+            )
+
+    elif expected != actual:
+
+        print(f"\nDifference at: {path}")
+        print(f"Generated : {expected!r}")
+        print(f"Retrieved : {actual!r}")
+
 def run_test(name, test_function):
 
     try:
@@ -1161,6 +1686,59 @@ def main():
         test_oversized_file
     )
 
+    print("\n8. PERSISTENT GLOBAL SHAP IMPORTANCE")
+    print("-" * 70)
+
+    run_test(
+        "Persistent global SHAP - missing cache",
+        test_persistent_global_missing_cache
+    )
+
+    run_test(
+        "Persistent global SHAP - initial generation",
+        test_persistent_global_generation
+    )
+
+    run_test(
+        "Persistent global SHAP - complete feature coverage",
+        test_persistent_global_feature_coverage
+    )
+
+    run_test(
+        "Persistent global SHAP - historical metadata",
+        test_persistent_global_metadata
+    )
+
+    run_test(
+        "Persistent global SHAP - retrieval",
+        test_persistent_global_retrieval
+    )
+
+    run_test(
+        "Persistent global SHAP - cache reuse",
+        test_persistent_global_cache_reuse
+    )
+
+    run_test(
+        "Persistent global SHAP - cache immutability",
+        test_persistent_global_cache_immutability
+    )
+
+    run_test(
+        "Persistent global SHAP - missing analysis",
+        test_persistent_global_missing_analysis
+    )
+
+    run_test(
+        "Persistent global SHAP - prediction isolation",
+        test_persistent_global_prediction_isolation
+    )
+
+    run_test(
+        "Persistent global SHAP - local explanation isolation",
+        test_persistent_global_local_explanation_isolation
+    )
+
     return generate_report()
 
 def generate_report():
@@ -1206,7 +1784,7 @@ def generate_report():
 
     print("\nReport saved to:", report_path)
 
-    if failed == 0 and total == 30:
+    if failed == 0 and total == EXPECTED_TOTAL_TESTS:
 
         print(
             "\nALL END-TO-END BACKEND TESTS PASSED!"

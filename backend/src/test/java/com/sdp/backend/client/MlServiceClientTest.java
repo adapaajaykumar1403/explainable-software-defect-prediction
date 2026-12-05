@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 
 import org.springframework.test.web.client.MockRestServiceServer;
+import com.sdp.backend.dto.explanation.VerifiedGlobalImportance;
 
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -985,4 +986,301 @@ class MlServiceClientTest {
         mockServer.verify();
     }
 
+    private String globalImportanceJson() {
+
+        return """
+            {
+                "model_name": "Random Forest",
+                "training_dataset": "ant-1.7",
+                "total_components": 1,
+                "number_of_features": 20,
+                "importance_method": "Mean Absolute SHAP",
+                "feature_importance": [
+                    {
+                        "rank": 1,
+                        "feature": "loc",
+                        "mean_absolute_shap": 0.05
+                    }
+                ]
+            }
+            """;
+    }
+
+    private HttpHeaders globalImportanceHeaders() {
+
+        HttpHeaders headers = identityHeaders();
+
+        headers.set(
+                "X-Explainer-Method",
+                "TreeExplainer"
+        );
+
+        headers.set(
+                "X-Explainer-Version",
+                "0.54.1"
+        );
+
+        headers.set(
+                "X-Explanation-Output-Space",
+                "PROBABILITY"
+        );
+
+        headers.set(
+                "X-Explanation-Schema-Version",
+                "shap-probability-v1"
+        );
+
+        return headers;
+    }
+    @Test
+    void shouldFetchVerifiedGlobalImportance() {
+
+        ModelIdentity identity = testIdentity();
+
+        mockServer.expect(
+                        requestTo(
+                                BASE_URL + "/global-importance"
+                        )
+                )
+
+                .andExpect(method(HttpMethod.POST))
+
+                .andExpect(header(
+                        "X-Model-Key",
+                        identity.modelKey()
+                ))
+
+                .andExpect(header(
+                        "X-Model-Version",
+                        identity.modelVersion()
+                ))
+
+                .andExpect(header(
+                        "X-Artifact-SHA256",
+                        identity.artifactSha256()
+                ))
+
+                .andExpect(header(
+                        "X-Config-SHA256",
+                        identity.configSha256()
+                ))
+
+                .andExpect(
+                        jsonPath("$.components.length()")
+                                .value(1)
+                )
+
+                .andRespond(
+
+                        withSuccess(
+
+                                globalImportanceJson(),
+
+                                MediaType.APPLICATION_JSON
+
+                        ).headers(globalImportanceHeaders())
+                );
+
+        VerifiedGlobalImportance response =
+                mlServiceClient.globalImportanceVerified(
+
+                        verifiedRequest(),
+
+                        identity
+                );
+
+        assertNotNull(response);
+
+        assertEquals(
+                "TreeExplainer",
+                response.metadata().explainerMethod()
+        );
+
+        assertEquals(
+                "PROBABILITY",
+                response.metadata().outputSpace()
+        );
+
+        assertEquals(
+                "shap-probability-v1",
+                response.metadata().explanationSchemaVersion()
+        );
+
+        assertEquals(
+                "Mean Absolute SHAP",
+                response.response().importance_method()
+        );
+    }
+
+    @Test
+    void shouldRejectGlobalImportanceWithoutIdentityHeaders() {
+
+        mockServer.expect(
+                        requestTo(
+                                BASE_URL + "/global-importance"
+                        )
+                )
+
+                .andRespond(
+                        withSuccess(
+                                globalImportanceJson(),
+                                MediaType.APPLICATION_JSON
+                        )
+                );
+
+        assertThrows(
+
+                RestClientException.class,
+
+                () -> mlServiceClient.globalImportanceVerified(
+
+                        verifiedRequest(),
+
+                        testIdentity()
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectGlobalImportanceWithWrongArtifactHash() {
+
+        HttpHeaders headers =
+                globalImportanceHeaders();
+
+        headers.set(
+                "X-Artifact-SHA256",
+                "c".repeat(64)
+        );
+
+        mockServer.expect(
+                        requestTo(
+                                BASE_URL + "/global-importance"
+                        )
+                )
+
+                .andRespond(
+
+                        withSuccess(
+                                globalImportanceJson(),
+                                MediaType.APPLICATION_JSON
+                        ).headers(headers)
+                );
+
+        assertThrows(
+
+                RestClientException.class,
+
+                () -> mlServiceClient.globalImportanceVerified(
+
+                        verifiedRequest(),
+
+                        testIdentity()
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectMissingGlobalExplanationMetadata() {
+
+        HttpHeaders headers =
+                globalImportanceHeaders();
+
+        headers.remove(
+                "X-Explanation-Output-Space"
+        );
+
+        mockServer.expect(
+                        requestTo(
+                                BASE_URL + "/global-importance"
+                        )
+                )
+
+                .andRespond(
+
+                        withSuccess(
+                                globalImportanceJson(),
+                                MediaType.APPLICATION_JSON
+                        ).headers(headers)
+                );
+
+        assertThrows(
+
+                RestClientException.class,
+
+                () -> mlServiceClient.globalImportanceVerified(
+
+                        verifiedRequest(),
+
+                        testIdentity()
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectMalformedGlobalImportanceJson() {
+
+        mockServer.expect(
+                        requestTo(
+                                BASE_URL + "/global-importance"
+                        )
+                )
+
+                .andRespond(
+
+                        withSuccess(
+                                "{invalid-json",
+                                MediaType.APPLICATION_JSON
+                        ).headers(globalImportanceHeaders())
+                );
+
+        assertThrows(
+
+                RestClientException.class,
+
+                () -> mlServiceClient.globalImportanceVerified(
+
+                        verifiedRequest(),
+
+                        testIdentity()
+                )
+        );
+    }
+
+    @Test
+    void shouldRejectGlobalImportanceIdentityConflict() {
+
+        mockServer.expect(
+                        requestTo(
+                                BASE_URL + "/global-importance"
+                        )
+                )
+
+                .andRespond(
+
+                        withStatus(HttpStatus.CONFLICT)
+
+                                .contentType(
+                                        MediaType.APPLICATION_JSON
+                                )
+
+                                .body("""
+                                    {
+                                        "detail":
+                                        "Model identity mismatch"
+                                    }
+                                    """)
+                );
+
+        assertThrows(
+
+                RestClientException.class,
+
+                () -> mlServiceClient.globalImportanceVerified(
+
+                        verifiedRequest(),
+
+                        testIdentity()
+                )
+        );
+    }
 }

@@ -11,8 +11,11 @@ import com.sdp.backend.dto.ml.GlobalImportanceResponse;
 import com.sdp.backend.dto.ml.PredictionRequest;
 import com.sdp.backend.dto.ml.PredictionResponse;
 
+import com.sdp.backend.util.StrictGlobalImportanceReader;
 import com.sdp.backend.dto.analysis.ModelIdentity;
 import com.sdp.backend.dto.analysis.VerifiedPrioritizationResponse;
+import com.sdp.backend.dto.explanation.VerifiedGlobalImportance;
+import com.sdp.backend.dto.explanation.VerifiedGlobalImportanceResponse;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
@@ -367,6 +370,121 @@ public class MlServiceClient {
         }
 
         return value;
+    }
+    public VerifiedGlobalImportance globalImportanceVerified(
+            PredictionRequest request,
+            ModelIdentity identity
+    ) {
+
+        ResponseEntity<String> response  =
+                mlRestClient
+                        .post()
+                        .uri("/global-importance")
+                        .contentType(MediaType.APPLICATION_JSON)
+
+                        .header(
+                                "X-Model-Key",
+                                identity.modelKey()
+                        )
+
+                        .header(
+                                "X-Model-Version",
+                                identity.modelVersion()
+                        )
+
+                        .header(
+                                "X-Artifact-SHA256",
+                                identity.artifactSha256()
+                        )
+
+                        .header(
+                                "X-Config-SHA256",
+                                identity.configSha256()
+                        )
+
+                        .body(request)
+
+                        .retrieve()
+
+                        .onStatus(
+                                status -> status.value()
+                                        == HttpStatus.CONFLICT.value(),
+
+                                (httpRequest, httpResponse) -> {
+
+                                    throw new RestClientException(
+                                            "Deployed ML model "
+                                                    + "identity mismatch"
+                                    );
+                                }
+                        )
+
+                        .toEntity(String.class);
+
+        verifyResponseHeader(
+                response,
+                "X-Model-Key",
+                identity.modelKey()
+        );
+
+        verifyResponseHeader(
+                response,
+                "X-Model-Version",
+                identity.modelVersion()
+        );
+
+        verifyResponseHeader(
+                response,
+                "X-Artifact-SHA256",
+                identity.artifactSha256()
+        );
+
+        verifyResponseHeader(
+                response,
+                "X-Config-SHA256",
+                identity.configSha256()
+        );
+
+        ExplanationMetadata metadata =
+                new ExplanationMetadata(
+
+                        requireExplanationHeader(
+                                response,
+                                "X-Explainer-Method"
+                        ),
+
+                        requireExplanationHeader(
+                                response,
+                                "X-Explainer-Version"
+                        ),
+
+                        requireExplanationHeader(
+                                response,
+                                "X-Explanation-Output-Space"
+                        ),
+
+                        requireExplanationHeader(
+                                response,
+                                "X-Explanation-Schema-Version"
+                        )
+                );
+
+        VerifiedGlobalImportanceResponse body =
+                StrictGlobalImportanceReader.read(
+                        response.getBody()
+                );
+
+        if (body == null) {
+
+            throw new RestClientException(
+                    "Empty ML global importance response"
+            );
+        }
+
+        return new VerifiedGlobalImportance(
+                metadata,
+                body
+        );
     }
 
 }

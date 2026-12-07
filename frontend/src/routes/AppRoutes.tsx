@@ -10,6 +10,12 @@ import AboutPage from '../pages/AboutPage'
 
 import NotFoundPage from '../pages/NotFoundPage'
 
+import DatasetsPage from '../pages/DatasetsPage'
+
+import ProjectsPage from '../pages/ProjectsPage'
+
+import DatasetDetailsPage from '../pages/DatasetDetailsPage'
+
 export default function AppRoutes() {
 
     return (
@@ -25,24 +31,17 @@ export default function AppRoutes() {
 
                 <Route
                     path="projects"
-                    element={
-                        <PlaceholderPage
-                            title="Projects"
-                            description="Create and manage software projects."
-                            phase="6.4"
-                        />
-                    }
+                    element={<ProjectsPage />}
                 />
 
                 <Route
                     path="datasets"
-                    element={
-                        <PlaceholderPage
-                            title="Datasets"
-                            description="Upload and manage software metric datasets."
-                            phase="6.4"
-                        />
-                    }
+                    element={<DatasetsPage />}
+                />
+
+                <Route
+                    path="datasets/:datasetId"
+                    element={<DatasetDetailsPage />}
                 />
 
                 <Route

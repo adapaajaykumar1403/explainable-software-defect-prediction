@@ -33,24 +33,37 @@ export default function Header({
     ]
 
     const currentPage =
+
         allNavigation.find(
             (item) => item.path === location.pathname,
         )?.label ??
 
         (
-            /^\/datasets\/\d+$/.test(location.pathname)
+            /^\/analyses\/\d+\/rankings$/.test(
+                location.pathname,
+            )
 
-                ? 'Dataset Details'
+                ? 'Risk Prioritization'
 
-                : /^\/models\/\d+$/.test(location.pathname)
+                : /^\/datasets\/\d+$/.test(
+                    location.pathname,
+                )
 
-                    ? 'Model Details'
+                    ? 'Dataset Details'
 
-                    : /^\/analyses\/\d+$/.test(location.pathname)
+                    : /^\/models\/\d+$/.test(
+                        location.pathname,
+                    )
 
-                        ? 'Analysis Details'
+                        ? 'Model Details'
 
-                        : 'Workspace'
+                        : /^\/analyses\/\d+$/.test(
+                            location.pathname,
+                        )
+
+                            ? 'Analysis Details'
+
+                            : 'Workspace'
         )
 
     const online =

@@ -26,6 +26,7 @@ import AboutPage from '../pages/AboutPage'
 import NotFoundPage from '../pages/NotFoundPage'
 
 import AnalysisHistoryPage from '../pages/AnalysisHistoryPage'
+import RiskRankingPage from '../pages/RiskRankingPage'
 
 export default function AppRoutes() {
 
@@ -73,6 +74,11 @@ export default function AppRoutes() {
                 <Route
                     path="analyses/:analysisId"
                     element={<AnalysisDetailsPage />}
+                />
+
+                <Route
+                    path="analyses/:analysisId/rankings"
+                    element={<RiskRankingPage />}
                 />
 
                 <Route

@@ -9,6 +9,7 @@ import {
     Database,
     Brain,
     Clock,
+    ListOrdered,
 } from 'lucide-react'
 
 import PageHeader from '../components/common/PageHeader'
@@ -155,7 +156,28 @@ export default function AnalysisDetailsPage() {
                 title={`Analysis #${analysis.id}`}
                 description={`${analysis.dataset_name} — ${analysis.model_name} v${analysis.model_version}`}
                 actions={
-                    <AnalysisStatus status={analysis.status} />
+
+                    <div className="flex flex-wrap items-center gap-3">
+
+                        <AnalysisStatus status={analysis.status} />
+
+                        {analysis.status === 'COMPLETED' && (
+
+                            <Link
+                                to={`/analyses/${analysis.id}/rankings`}
+                                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+                            >
+
+                                <ListOrdered className="h-4 w-4" />
+
+                                Risk Prioritization
+
+                            </Link>
+
+                        )}
+
+                    </div>
+
                 }
             />
 

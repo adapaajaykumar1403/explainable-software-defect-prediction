@@ -35,7 +35,23 @@ export default function Header({
     const currentPage =
         allNavigation.find(
             (item) => item.path === location.pathname,
-        )?.label ?? 'Workspace'
+        )?.label ??
+
+        (
+            /^\/datasets\/\d+$/.test(location.pathname)
+
+                ? 'Dataset Details'
+
+                : /^\/models\/\d+$/.test(location.pathname)
+
+                    ? 'Model Details'
+
+                    : /^\/analyses\/\d+$/.test(location.pathname)
+
+                        ? 'Analysis Details'
+
+                        : 'Workspace'
+        )
 
     const online =
         !backend.isError &&

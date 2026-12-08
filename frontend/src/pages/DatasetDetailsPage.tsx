@@ -9,6 +9,8 @@ import {
     Bug,
     ShieldCheck,
     ChartBar,
+    PlayCircle,
+    History,
 } from 'lucide-react'
 
 import PageHeader from '../components/common/PageHeader'
@@ -133,6 +135,33 @@ export default function DatasetDetailsPage() {
             <PageHeader
                 title={dataset.dataset_name}
                 description={`Software metrics dataset — version ${dataset.project_version}`}
+                actions={
+                    <div className="flex flex-wrap items-center gap-3">
+
+                        <Link
+                            to={`/analyses?projectId=${dataset.project_id}&datasetId=${dataset.id}`}
+                            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                        >
+
+                            <History className="h-4 w-4" />
+
+                            View History
+
+                        </Link>
+
+                        <Link
+                            to={`/analyses/new?projectId=${dataset.project_id}&datasetId=${dataset.id}`}
+                            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-3 text-sm font-medium text-white hover:bg-blue-700"
+                        >
+
+                            <PlayCircle className="h-4 w-4" />
+
+                            Run Analysis
+
+                        </Link>
+
+                    </div>
+                }
             />
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

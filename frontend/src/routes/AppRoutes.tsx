@@ -27,6 +27,7 @@ import NotFoundPage from '../pages/NotFoundPage'
 
 import AnalysisHistoryPage from '../pages/AnalysisHistoryPage'
 import RiskRankingPage from '../pages/RiskRankingPage'
+import GlobalImportancePage from '../pages/GlobalImportancePage'
 
 export default function AppRoutes() {
 
@@ -79,6 +80,11 @@ export default function AppRoutes() {
                 <Route
                     path="analyses/:analysisId/rankings"
                     element={<RiskRankingPage />}
+                />
+
+                <Route
+                    path="analyses/:analysisId/global-importance"
+                    element={<GlobalImportancePage />}
                 />
 
                 <Route

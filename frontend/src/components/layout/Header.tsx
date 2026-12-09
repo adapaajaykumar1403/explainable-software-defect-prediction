@@ -32,39 +32,51 @@ export default function Header({
         ...systemNavigation,
     ]
 
+    const dynamicPages = [
+
+        {
+            pattern:
+                /^\/analyses\/\d+\/global-importance$/,
+            label: 'Global SHAP Explainability',
+        },
+
+        {
+            pattern:
+                /^\/analyses\/\d+\/rankings$/,
+            label: 'Risk Prioritization',
+        },
+
+        {
+            pattern:
+                /^\/analyses\/\d+$/,
+            label: 'Analysis Details',
+        },
+
+        {
+            pattern:
+                /^\/datasets\/\d+$/,
+            label: 'Dataset Details',
+        },
+
+        {
+            pattern:
+                /^\/models\/\d+$/,
+            label: 'Model Details',
+        },
+
+    ]
+
     const currentPage =
 
         allNavigation.find(
             (item) => item.path === location.pathname,
         )?.label ??
 
-        (
-            /^\/analyses\/\d+\/rankings$/.test(
-                location.pathname,
-            )
+        dynamicPages.find(
+            (item) => item.pattern.test(location.pathname),
+        )?.label ??
 
-                ? 'Risk Prioritization'
-
-                : /^\/datasets\/\d+$/.test(
-                    location.pathname,
-                )
-
-                    ? 'Dataset Details'
-
-                    : /^\/models\/\d+$/.test(
-                        location.pathname,
-                    )
-
-                        ? 'Model Details'
-
-                        : /^\/analyses\/\d+$/.test(
-                            location.pathname,
-                        )
-
-                            ? 'Analysis Details'
-
-                            : 'Workspace'
-        )
+        'Workspace'
 
     const online =
         !backend.isError &&

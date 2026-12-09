@@ -10,6 +10,7 @@ import {
     Brain,
     Clock,
     ListOrdered,
+    BrainCircuit,
 } from 'lucide-react'
 
 import PageHeader from '../components/common/PageHeader'
@@ -163,16 +164,31 @@ export default function AnalysisDetailsPage() {
 
                         {analysis.status === 'COMPLETED' && (
 
-                            <Link
-                                to={`/analyses/${analysis.id}/rankings`}
-                                className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
-                            >
+                            <>
 
-                                <ListOrdered className="h-4 w-4" />
+                                <Link
+                                    to={`/analyses/${analysis.id}/rankings`}
+                                    className="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-white px-4 py-2.5 text-sm font-medium text-blue-600 hover:bg-blue-50"
+                                >
 
-                                Risk Prioritization
+                                    <ListOrdered className="h-4 w-4" />
 
-                            </Link>
+                                    Risk Prioritization
+
+                                </Link>
+
+                                <Link
+                                    to={`/analyses/${analysis.id}/global-importance`}
+                                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+                                >
+
+                                    <BrainCircuit className="h-4 w-4" />
+
+                                    Global SHAP
+
+                                </Link>
+
+                            </>
 
                         )}
 
